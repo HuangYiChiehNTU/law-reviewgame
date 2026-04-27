@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>憲法釋字：60秒限時挑戰賽</title>
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --accent: #f39c12;
+            --success: #27ae60;
+            --error: #e74c3c;
+            --bg: #ecf0f1;
+            --white: #ffffff;
+        }
+
+        body {
+            font-family: "PingFang TC", "Microsoft JhengHei", sans-serif;
+            background-color: var(--bg);
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .game-container {
+            width: 90%;
+            max-width: 600px;
+            background: var(--white);
+            padding: 2rem;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* 頂部資訊 */
+        .info-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+            font-weight: bold;
+            font-size: 1.2rem;
+        }
+
+        .timer { color: var(--error); font-size: 1.5rem; }
+        .score { color: var(--primary); }
+
+        /* 題目區 */
+        .question-card {
+            background: #f8f9fa;
+            padding: 1.5rem;
+            border-radius: 12px;
+            min-height: 120px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: left;
+            font-size: 1.15rem;
+            line-height: 1.6;
+            margin-bottom: 2rem;
+            border-left: 6px solid var(--primary);
+        }
+
+        /* 選項 */
+        .options-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .opt-btn {
+            background: white;
+            border: 2px solid #ddd;
+            padding: 15px 10px;
+            border-radius: 10px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        .opt-btn:hover:not(:disabled) {
+            border-color: var(--primary);
+            background: #f0f4f8;
+        }
+
+        .opt-btn.correct {
+            background-color: var(--success) !important;
+            color: white !important;
+            border-color: var(--success) !important;
+        }
+
+        .opt-btn.wrong {
+            background-color: var(--error) !important;
+            color: white !important;
+            border-color: var(--error) !important;
+        }
+
+        /* 遮罩畫面 */
+        .overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(255,255,255,0.95);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+        }
+
+        .big-btn {
+            padding: 15px 40px;
+            font-size: 1.4rem;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            margin-top: 20px;
+        }
+
+        .results-data {
+            font-size: 1.2rem;
+            line-height: 2;
+            margin-bottom: 20px;
+        }
+
+        .final-score {
+            font-size: 3rem;
+            color: var(--accent);
+            font-weight: 900;
+        }
+
+        @media (max-width: 480px) {
+            .options-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="game-container">
+    <!-- 開始畫面 -->
+    <div id="start-screen" class="overlay">
+        <h1 style="color:var(--primary)">⚖️ 釋字限時挑戰賽</h1>
+        <p>你能在 60 秒內答對幾題呢？</p>
+        <button class="big-btn" onclick="startGame()">開始挑戰 🚀</button>
+    </div>
+
+    <!-- 結束畫面 -->
+    <div id="end-screen" class="overlay" style="display:none">
+        <h2 style="color:var(--primary)">挑戰結束！</h2>
+        <div class="results-data">
+            您的總得分：<div id="res-score" class="final-score">0</div>
+            答對題數：<span id="res-count">0</span><br>
+            正確率：<span id="res-acc">0%</span>
+        </div>
+        <button class="big-btn" onclick="startGame()">再試一次 🔄</button>
+    </div>
+
+    <!-- 遊戲介面 -->
+    <div class="info-bar">
+        <div class="score">得分: <span id="score">0</span></div>
+        <div class="timer">⏱ <span id="timer-text">60</span>s</div>
+    </div>
+
+    <div class="question-card" id="q-text">
+        點擊開始按鈕啟動遊戲
+    </div>
+
+    <div class="options-grid" id="options-box">
+        <!-- JS 插入按鈕 -->
+    </div>
+</div>
+
+<script>
+    // 擴充題庫
+    const lawData = [
+        { n: "釋字第 748 號", f: "法律未允許同性二人建立永久結合關係，是否違反婚姻自由及平等權？" },
+        { n: "釋字第 791 號", f: "刑法通姦罪規定對於性自主權之限制，是否符合比例原則？" },
+        { n: "釋字第 432 號", f: "法律規定之專門職業人員義務，其法律明確性要求之判斷標準為何？" },
+        { n: "111年憲判字第1號", f: "肇事致人死傷逃逸罪，其判罰是否應區分故意或過失，且刑度是否罪刑相當？" },
+        { n: "釋字第 392 號", f: "關於司法機關與檢察機關對於人身自由限制（羈押）之權限劃分。" },
+        { n: "釋字第 649 號", f: "規定非視覺障礙者不得從事按摩業，是否違反人民之工作權及平等權？" },
+        { n: "釋字第 535 號", f: "警察行使臨檢權之要件、程序及對人民權利之保障是否符合法治國原則？" },
+        { n: "釋字第 789 號", f: "性侵害案件中，被害人警詢陳述作為證據，是否違反被告之對質詰問權？" },
+        { n: "112年憲判字第1號", f: "公務員受免職處分之救濟途徑，以及憲法保障公務員服公職之權利。" },
+        { n: "釋字第 785 號", f: "消防人員等輪班公務員之健康權保障，及超時服勤補償機制。" }
+    ];
+
+    let score = 0;
+    let correctCount = 0;
+    let totalTried = 0;
+    let timeLeft = 60;
+    let timerInterval;
+    let currentQ = null;
+
+    function startGame() {
+        score = 0;
+        correctCount = 0;
+        totalTried = 0;
+        timeLeft = 60;
+        
+        document.getElementById('score').innerText = score;
+        document.getElementById('timer-text').innerText = timeLeft;
+        document.getElementById('start-screen').style.display = 'none';
+        document.getElementById('end-screen').style.display = 'none';
+        
+        nextQuestion();
+        
+        timerInterval = setInterval(() => {
+            timeLeft--;
+            document.getElementById('timer-text').innerText = timeLeft;
+            if(timeLeft <= 0) endGame();
+        }, 1000);
+    }
+
+    function nextQuestion() {
+        const box = document.getElementById('options-box');
+        box.innerHTML = '';
+        
+        // 隨機選一題
+        currentQ = lawData[Math.floor(Math.random() * lawData.length)];
+        document.getElementById('q-text').innerText = currentQ.f;
+
+        // 產生選項
+        let opts = [currentQ];
+        let others = lawData.filter(x => x.n !== currentQ.n).sort(() => 0.5 - Math.random());
+        opts = opts.concat(others.slice(0, 3)).sort(() => 0.5 - Math.random());
+
+        opts.forEach(o => {
+            const btn = document.createElement('button');
+            btn.className = 'opt-btn';
+            btn.innerText = o.n;
+            btn.onclick = () => checkAnswer(o.n, btn);
+            box.appendChild(btn);
+        });
+    }
+
+    function checkAnswer(ans, btn) {
+        totalTried++;
+        const allBtns = document.querySelectorAll('.opt-btn');
+        allBtns.forEach(b => b.disabled = true);
+
+        if(ans === currentQ.n) {
+            btn.classList.add('correct');
+            score += 10;
+            correctCount++;
+        } else {
+            btn.classList.add('wrong');
+            score = Math.max(0, score - 5);
+            // 標示正確答案
+            allBtns.forEach(b => { if(b.innerText === currentQ.n) b.classList.add('correct'); });
+        }
+
+        document.getElementById('score').innerText = score;
+
+        // 1秒後下一題
+        setTimeout(() => {
+            if(timeLeft > 0) nextQuestion();
+        }, 800);
+    }
+
+    function endGame() {
+        clearInterval(timerInterval);
+        document.getElementById('end-screen').style.display = 'flex';
+        document.getElementById('res-score').innerText = score;
+        document.getElementById('res-count').innerText = correctCount;
+        let acc = totalTried === 0 ? 0 : Math.round((correctCount / totalTried) * 100);
+        document.getElementById('res-acc').innerText = acc + '%';
+    }
+</script>
+
+</body>
+</html>
